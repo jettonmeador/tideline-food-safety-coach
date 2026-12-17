@@ -1,0 +1,69 @@
+/* Kitchen manager guide: one printable page. Tokens only (see tokens.css). */
+
+.mg { background: var(--color-bg); }
+.mg__sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.mg__icon { width: var(--icon-sm); height: var(--icon-sm); }
+
+.mg__bar {
+  max-width: var(--page-max-width); margin: 0 auto; padding: var(--space-4);
+  display: flex; flex-wrap: wrap; gap: var(--space-3); justify-content: space-between; align-items: center;
+}
+.mg__bar .tl-btn { gap: var(--space-2); }
+
+.mg__page {
+  max-width: var(--page-max-width); margin: 0 auto var(--space-10); padding: var(--space-8) var(--space-6);
+  background: var(--color-surface); border: var(--border-hairline); border-top: var(--border-accent);
+}
+.mg__page:focus { outline: none; }
+
+.mg__head { display: flex; gap: var(--space-8); align-items: flex-start; justify-content: space-between; }
+.mg__title { margin: var(--space-1) 0 var(--space-3); }
+.mg__title em { color: var(--color-action); }
+.mg__lede { margin: 0; max-width: 40em; font-size: var(--text-md); line-height: var(--leading-normal); }
+
+.mg__qr { flex: none; margin: 0; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
+.mg__qr-code { display: block; width: var(--qr-size); height: var(--qr-size); color: var(--color-text); }
+.mg__qr figcaption { font-size: var(--text-xs); color: var(--color-text-muted); }
+
+.mg__cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6) var(--space-10); margin-top: var(--space-8); }
+.mg__block { min-width: 0; }
+.mg__h { margin: 0 0 var(--space-3); padding-bottom: var(--space-2); border-bottom: var(--border-hairline); }
+
+.mg__steps, .mg__routine { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-2); line-height: var(--leading-normal); }
+.mg__routine { list-style: none; padding-left: 0; }
+.mg__routine li { display: grid; grid-template-columns: var(--time-col) minmax(0, 1fr); gap: var(--space-3); }
+.mg__time { font-weight: var(--weight-semibold); color: var(--color-action); font-variant-numeric: tabular-nums; }
+
+.mg__defs { margin: 0; display: grid; gap: var(--space-2); line-height: var(--leading-normal); }
+.mg__defs div { display: grid; grid-template-columns: var(--label-col) minmax(0, 1fr); gap: var(--space-3); }
+.mg__defs dt { font-weight: var(--weight-semibold); }
+.mg__defs dd { margin: 0; }
+
+.mg__note { margin: var(--space-3) 0 0; font-size: var(--text-sm); color: var(--color-text-muted); line-height: var(--leading-normal); }
+
+.studio-footer { display: flex; align-items: center; gap: var(--space-4); margin-top: var(--space-8); padding-top: var(--space-5); border-top: var(--border-hairline); }
+.studio-footer img { flex: none; width: var(--space-8); height: var(--space-8); }
+.studio-footer p { margin: 0; }
+
+@media (max-width: 760px) {
+  .mg__page { padding: var(--space-6) var(--space-4); border-left: 0; border-right: 0; }
+  .mg__head { flex-direction: column; gap: var(--space-5); }
+  .mg__qr { flex-direction: row; }
+  .mg__qr-code { width: var(--qr-size-sm); height: var(--qr-size-sm); }
+  .mg__cols { grid-template-columns: minmax(0, 1fr); }
+  .mg__defs div, .mg__routine li { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+
+@media print {
+  @page { size: auto; margin: 11mm; }
+  html { font-size: var(--text-xs); } /* every rem token shrinks so the guide fits one Letter or A4 page */
+  .mg { background: var(--color-surface); }
+  .no-print, .tl-skip { display: none !important; }
+  .mg__page { max-width: none; margin: 0; padding: 0; border: 0; }
+  .mg__head { flex-direction: row; }
+  .mg__cols { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4) var(--space-8); margin-top: var(--space-5); }
+  .mg__steps, .mg__routine, .mg__defs { gap: var(--space-1); }
+  .studio-footer { margin-top: var(--space-4); padding-top: var(--space-3); }
+  .mg__block, .tl-callout { break-inside: avoid; }
+  a { color: var(--color-text); text-decoration: none; }
+}

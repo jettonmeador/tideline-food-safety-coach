@@ -172,6 +172,11 @@
      First used in "Hot & Cold: Food Safety Coach".                        */
   --tab-bar-height: 64px;      /* bottom tab bar, plus the safe-area inset */
   --app-max-width: 560px;      /* reading column for a phone-first app on desktop */
+  --page-max-width: 72rem;     /* printable pages (manager guide) */
+  --qr-size: 8rem;
+  --qr-size-sm: 6rem;
+  --label-col: 9.5rem;         /* term column in a definition list */
+  --time-col: 5.5rem;          /* time column in a routine */
   --thermo-height: 22rem;      /* SVG thermometer on the drag question */
   --thermo-height-sm: 18rem;   /* the same on short phone screens */
   --swipe-threshold: 80px;     /* distance a card moves before a swipe counts */

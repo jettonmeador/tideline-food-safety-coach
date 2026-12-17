@@ -23,6 +23,7 @@ const PAGES = [
   "index.html#progress",
   "index.html#reference",
   "index.html#about",
+  "manager-guide.html",
 ];
 const WIDTHS = [1280, 390];
 

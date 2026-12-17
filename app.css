@@ -298,6 +298,8 @@ body.app {
 .sort-card.is-correct .sort-card__mark { color: var(--color-success); }
 .sort-card.is-incorrect .sort-card__mark { color: var(--color-error); }
 .sort-card.is-incorrect { background: var(--color-error-bg); }
+.sort-card.is-correct { border-left-color: var(--color-success); }
+.sort-card.is-incorrect { border-left-color: var(--color-error); }
 
 /* ---------- Round summary -------------------------------------------------- */
 .summary { animation: hc-rise var(--duration-slow) var(--ease-standard); }
@@ -340,6 +342,7 @@ body.app {
 /* ---------- Help ----------------------------------------------------------- */
 .help-block { padding: var(--space-6) 0; border-bottom: var(--border-hairline); }
 .help-block h2 { margin-bottom: var(--space-3); }
+.help-block:last-child { border-bottom: 0; }
 .help-list { margin: 0; padding-left: var(--space-5); line-height: var(--leading-normal); }
 .help-list li + li { margin-top: var(--space-2); }
 .steps { list-style: none; margin: 0 0 var(--space-4); padding: 0; counter-reset: step; }
@@ -348,8 +351,18 @@ body.app {
 .steps .icon { margin-top: var(--space-1); }
 .offline-status { display: flex; gap: var(--space-2); align-items: flex-start; margin: var(--space-4) 0 0; font-size: var(--text-sm); color: var(--color-text-muted); line-height: var(--leading-normal); }
 .offline-status:empty { display: none; }
-.help-foot { padding-top: var(--space-8); display: flex; flex-direction: column; gap: var(--space-2); align-items: flex-start; }
-.help-foot img { height: var(--space-6); width: auto; }
+.ref-jump { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-4); }
+.ref-jump__btn {
+  min-height: var(--tap-target); padding: 0 var(--space-3); border: var(--border-control);
+  border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); font: inherit; font-size: var(--text-sm); cursor: pointer;
+}
+.ref-jump__btn:hover { border-color: var(--color-text); }
+.ref-jump__btn:focus-visible { outline: var(--focus-outline); outline-offset: var(--focus-offset); }
+.ref-sec__title:focus { outline: none; }
+@media (min-width: 900px) { .ref-jump { display: none; } }
+.studio-footer { display: flex; align-items: center; gap: var(--space-4); margin-top: var(--space-10); padding-top: var(--space-6); border-top: var(--border-hairline); }
+.studio-footer img { flex: none; width: var(--space-8); height: var(--space-8); }
+.studio-footer p { margin: 0; }
 
 /* ---------- Quick reference card ------------------------------------------ */
 .ref-head { margin-bottom: var(--space-6); }
@@ -526,7 +539,7 @@ body.app {
   @page { margin: 12mm; }
   html { font-size: var(--text-xs); } /* shrinks every rem token so the card fits one Letter or A4 page */
   body.app { padding: 0; background: var(--tl-white); }
-  .appbar, .tabbar, .splash, .tl-skip, .no-print, .screen:not(#screen-reference) { display: none !important; }
+  .appbar, .tabbar, .studio-footer, .splash, .tl-skip, .no-print, .screen:not(#screen-reference) { display: none !important; }
   #screen-reference { display: block !important; }
   .app-main { max-width: none; padding: 0; }
   .ref-card { border: var(--border-hairline); border-top: var(--border-accent); padding: var(--space-4); break-inside: avoid; }

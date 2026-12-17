@@ -429,10 +429,12 @@
     if (ph.terms) fs.appendChild(ph.terms);
     var letters = "ABCDEF";
     var name = "choice-" + q.id;
-    q.options.forEach(function (opt, i) {
-      fs.appendChild(h("label", { "class": "tl-quiz__option" }, [
+    var byIndex = [];
+    optionOrder(q).forEach(function (i, pos) {
+      var opt = q.options[i];
+      fs.appendChild(byIndex[i] = h("label", { "class": "tl-quiz__option" }, [
         h("input", { type: "radio", name: name, value: String(i) }),
-        h("span", { "class": "tl-quiz__letter", "aria-hidden": "true" }, [letters[i]]),
+        h("span", { "class": "tl-quiz__letter", "aria-hidden": "true" }, [letters[pos]]),
         h("span", { "class": "tl-quiz__text" }, [plain(opt)]),
         h("span", { "class": "tl-quiz__status" }, [icon(i === q.answer ? "check" : "x"), i === q.answer ? "Correct" : "Not quite"])
       ]));
@@ -442,7 +444,7 @@
       var chosen = fs.querySelector("input:checked");
       if (!chosen) return null;
       var pick = +chosen.value, ok = pick === q.answer;
-      var labels = fs.querySelectorAll(".tl-quiz__option");
+      var labels = byIndex;
       labels[q.answer].classList.add("is-correct");
       if (!ok) labels[pick].classList.add("is-incorrect");
       fs.querySelectorAll("input").forEach(function (inp) { inp.disabled = true; });
@@ -454,6 +456,19 @@
       };
     };
     return outer;
+  }
+
+  /* Options are shuffled per question and per day (stable on reload), so the
+     right answer isn't always in the same spot. Values keep the original index. */
+  function optionOrder(q) {
+    var seed = 2166136261, key = q.id + "|" + day();
+    for (var k = 0; k < key.length; k++) { seed ^= key.charCodeAt(k); seed = Math.imul(seed, 16777619) >>> 0; }
+    var order = q.options.map(function (_, i) { return i; });
+    for (var i = order.length - 1; i > 0; i--) {
+      seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+      var j = seed % (i + 1), t = order[i]; order[i] = order[j]; order[j] = t;
+    }
+    return order;
   }
 
   /* ---------- Question type: thermometer -------------------------------- */
@@ -513,7 +528,7 @@
         h("button", { type: "button", "class": "tl-btn tl-btn--secondary thermo__step", "aria-label": "Lower by 1 degree", onclick: function () { nudge(-1); } }, [icon("minus")]),
         h("button", { type: "button", "class": "tl-btn tl-btn--secondary thermo__step", "aria-label": "Raise by 1 degree", onclick: function () { nudge(1); } }, [icon("plus")])
       ]),
-      h("p", { "class": "tl-hint", id: "thermo-hint" }, ["Drag the thermometer, tap minus or plus, or use the arrow keys. Page Up and Page Down move 10 degrees."])
+      h("p", { "class": "tl-hint", id: "thermo-hint" }, ["Drag close, then tap minus or plus to land on the exact number. Arrow keys work too, and Page Up and Page Down move 10 degrees."])
     ]);
     row.appendChild(side);
     wrap.appendChild(row);
@@ -591,7 +606,9 @@
       row.classList.add(ok ? "is-correct" : "is-incorrect");
       buildStrip(strip, value, q.answer, ok);
       wrap.closest(".qcard").classList.add("is-thermo-answered");
-      return { ok: ok, detail: ok ? "You set " + value + "°F." : "You set " + value + "°F. The answer is " + q.answer + "°F." };
+      var detail = ok ? "You set " + value + "°F." : "You set " + value + "°F. The answer is " + q.answer + "°F.";
+      if (!ok && value > q.answer && /lowest/i.test(q.prompt)) detail += " Hotter is safe too, but the question asks for the lowest safe number, the one to know.";
+      return { ok: ok, detail: detail };
     };
     return wrap;
   }
@@ -698,7 +715,7 @@
         el.classList.add(ok ? "is-correct" : "is-incorrect");
         el._result.hidden = false;
         el._result.appendChild(h("span", { "class": "sort-card__mark" }, [icon(ok ? "check" : "x"), ok ? "Correct" : "Not quite"]));
-        el._result.appendChild(document.createTextNode(" " + (item.safe ? "Safe. " : "Unsafe. ") + plain(item.note)));
+        el._result.appendChild(document.createTextNode(" This one is " + (item.safe ? "safe. " : "unsafe. ") + plain(item.note)));
         el.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
       });
       wrap.classList.add("is-answered");
@@ -792,8 +809,10 @@
         ]);
       })));
     } else {
+      var unsure = S.topicStats(C, state).some(function (t) { return t.tries > 0 && t.right < t.tries; });
       root.appendChild(h("p", { "class": "tl-small" }, [state.answered ?
-        "No weak spots right now. A topic shows up here when you get fewer than 8 in 10 of its answers right." :
+        (unsure ? "Answer a few more questions in each topic and your weak spots will show up here." :
+          "No weak spots right now. A topic shows up here when you get fewer than 8 in 10 of its answers right.") :
         "Answer a few questions and your weakest topics will show up here."]));
     }
 
@@ -844,6 +863,18 @@
   function renderReference() {
     var grid = $("ref-grid");
     grid.innerHTML = "";
+    // Jump list for phones (the card is long there); hidden in print and on wide screens.
+    var old = $("ref-jump");
+    if (old) old.remove();
+    var jump = h("nav", { "class": "ref-jump no-print", id: "ref-jump", "aria-label": "Jump to a section" }, C.reference.map(function (sec, i) {
+      return h("button", { type: "button", "class": "ref-jump__btn", onclick: function () {
+        var head = $("ref-sec-" + i);
+        head.setAttribute("tabindex", "-1");
+        head.scrollIntoView({ block: "start", behavior: REDUCED.matches ? "auto" : "smooth" });
+        head.focus({ preventScroll: true });
+      } }, [sec.title === "Cook to at least" ? "Cook" : sec.title === "Reheat for hot holding" ? "Reheat" : sec.title === "Your thermometer" ? "Thermometer" : sec.title === "Date marking" ? "Dates" : sec.title]);
+    }));
+    grid.closest(".ref-card").parentNode.insertBefore(jump, grid.closest(".ref-card"));
     C.reference.forEach(function (sec, i) {
       var t = TOPIC[sec.topic];
       var id = "ref-sec-" + i;
@@ -1008,7 +1039,7 @@
   }
 
   // Hook for automated checks (scripts/check-app.cjs). Not used by the app.
-  window.HC_APP = { getState: function () { return state; } };
+  window.HC_APP = { getState: function () { return state; }, optionOrder: optionOrder };
 
   function init() {
     renderReference();
@@ -1038,6 +1069,15 @@
     if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
       navigator.serviceWorker.register("sw.js").then(function (reg) {
         watchUpdates(reg);
+        // Version 2's service worker served index.html for every page. If an
+        // update is waiting, apply it before leaving for another page.
+        document.addEventListener("click", function (e) {
+          var a = e.target.closest && e.target.closest('a[href$=".html"]');
+          if (!a || !reg.waiting || !navigator.serviceWorker.controller) return;
+          e.preventDefault();
+          navigator.serviceWorker.addEventListener("controllerchange", function () { window.location.href = a.href; });
+          reg.waiting.postMessage({ type: "skip-waiting" });
+        });
         navigator.serviceWorker.ready.then(renderOffline);
       }).catch(function () { /* offline support unavailable */ });
       navigator.serviceWorker.addEventListener("controllerchange", function () {

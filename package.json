@@ -1,6 +1,6 @@
 {
   "name": "tideline-food-safety-coach",
-  "version": "1.0.0",
+  "version": "3.0.0",
   "private": true,
   "description": "Hot & Cold: Food Safety Coach, a pocket practice app for new restaurant hires (Tideline Learning Studio)",
   "scripts": {
@@ -8,9 +8,12 @@
     "check:app": "node scripts/check-app.cjs",
     "icons": "node scripts/make-icons.cjs && python3 scripts/shrink-splash.py",
     "test": "npm run check && npm run check:app",
-    "screenshots": "node scripts/make-screenshots.cjs"
+    "screenshots": "node scripts/make-screenshots.cjs",
+    "qr": "node scripts/make-qr.cjs",
+    "share": "node scripts/make-share-image.cjs"
   },
   "devDependencies": {
-    "axe-core": "^4.10.0"
+    "axe-core": "^4.10.0",
+    "qrcode": "^1.5.4"
   }
 }

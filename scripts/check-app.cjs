@@ -21,7 +21,9 @@
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
-const { start, ROOT, overrides } = require("./serve.cjs");
+const { start, ROOT, overrides, site } = require("./serve.cjs");
+const { execSync } = require("child_process");
+const os = require("os");
 
 let failures = 0;
 function check(ok, label, extra) {
@@ -88,6 +90,25 @@ const C = sandbox.window.HC_CONTENT;
   const undocumented = [...sections].filter((s) => !md.includes(s));
   check(undocumented.length === 0, "every Food Code section used is listed in CONTENT.md", undocumented.join(", "));
   check(/local/i.test(read("index.html")) && /local code wins/i.test(read("index.html")), "local-code note is in the app");
+}
+
+/* ---------- 2b. Sharing, studio footer, version ------------------------- */
+console.log("\nSharing, studio footer, and version");
+{
+  const html = read("index.html"), guide = read("manager-guide.html");
+  check(/<meta name="robots" content="noindex/.test(html) && /<meta name="robots" content="noindex/.test(guide), "app and manager guide are noindex (it's a sample)");
+  const og = (k) => (html.match(new RegExp(`<meta property="og:${k}" content="([^"]+)"`)) || [])[1];
+  check(og("title") && og("description") && og("image") && /twitter:card" content="summary_large_image/.test(html), "share preview has title, description, image, and a large card");
+  const img = og("image") || "";
+  const file = img.split("/").pop();
+  const b = fs.existsSync(path.join(ROOT, file)) && fs.readFileSync(path.join(ROOT, file));
+  check(/^https:\/\//.test(img) && b && b.readUInt32BE(16) === 1200 && b.readUInt32BE(20) === 630, `share image is an absolute URL to a 1200x630 PNG (${file})`);
+  check([html, guide].every((x) => /class="studio-footer"[\s\S]*tideline-mark\.svg[\s\S]*Tideline Learning Studio sample/.test(x)), "studio footer with the Tideline mark on the app and the guide");
+  const swVersion = (read("sw.js").match(/VERSION = "hotcold-v(\d+)"/) || [])[1];
+  const shown = [...new Set([...(html + guide).matchAll(/Version (\d+)/g)].map((m) => m[1]))];
+  check(swVersion && shown.length === 1 && shown[0] === swVersion && JSON.parse(read("package.json")).version.startsWith(swVersion + "."),
+    `the version shown, the service worker, and package.json agree (v${swVersion})`, shown.join(","));
+  check(/manager-guide\.html/.test(read("sw.js")), "the manager guide is precached for offline use");
 }
 
 /* ---------- 3. Spaced practice engine ----------------------------------- */
@@ -368,12 +389,30 @@ console.log("\nSpaced practice engine");
     await axe(p, "match answered");
     // First use of a term gets a note; the next use is a toggle
     await p.click(".feedback__go");
-    await p.click(".tl-quiz__option >> nth=0");
+    const rail = C.questions.find((q) => q.id === "cold-rail");
+    const wrong = rail.answer === 0 ? 1 : 0;
+    await p.click(`.tl-quiz__option:has(input[value="${wrong}"])`);
     await p.click("#q-check");
     await p.waitForSelector(".feedback");
     const fbt = await p.textContent(".feedback");
+    const marked = await p.evaluate((a) => document.querySelector(`.tl-quiz__option:has(input[value="${a}"])`).classList.contains("is-correct"), rail.answer);
+    check(marked, `@${width}px with shuffled options, the right answer is still the one marked Correct`);
     check(/New term: TCS food/.test(fbt) && /Why not that one\?/.test(fbt), `@${width}px first TCS mention is explained, and a wrong pick says why not`);
     await ctx.close();
+  }
+
+  console.log("\nAnswer order");
+  {
+    const p = await browser.newPage();
+    await p.goto(url);
+    const pos = await p.evaluate((qs) => qs.map((q) => window.HC_APP.optionOrder(q).indexOf(q.answer)), C.questions.filter((q) => q.type === "choice"));
+    const counts = [0, 0, 0, 0]; pos.forEach((i) => counts[i]++);
+    check(Math.max(...counts) <= pos.length * 0.5, "choice answers are spread across A–D, not stuck in one spot", counts.join("/"));
+    const same = await p.evaluate((q) => JSON.stringify(window.HC_APP.optionOrder(q)) === JSON.stringify(window.HC_APP.optionOrder(q)), C.questions.find((q) => q.type === "choice"));
+    check(same, "the order stays the same within a day (a reload doesn't reshuffle)");
+    const lens = C.questions.filter((q) => q.type === "choice").filter((q) => { const L = q.options.map((o) => o.length); return L[q.answer] > 1.3 * Math.max(...L.filter((_, i) => i !== q.answer)); });
+    check(lens.length <= 2, "the right answer is rarely the longest by far", lens.map((q) => q.id).join(", "));
+    await p.close();
   }
 
   console.log("\nReduced motion");
@@ -447,7 +486,54 @@ console.log("\nSpaced practice engine");
     check(images, "offline: images load");
     await p.goto(url + "#help");
     check(await p.isVisible("#screen-about"), "offline: old #help links open About");
+    await p.goto(url + "manager-guide.html");
+    check(/Hot & Cold in your kitchen/.test(await p.textContent("h1")), "offline: the manager guide opens");
+    await p.goto(url + "#practice");
+    await p.waitForSelector("#splash", { state: "detached" });
+    check(await p.isVisible(".tabbar"), "offline: after the guide, the app still opens (pages don't overwrite each other in the cache)");
     await ctx.close();
+  }
+
+  console.log("\nUpgrade from the live version 2");
+  {
+    const V2 = "dbda558"; // the milestone 2 commit that is live now
+    let v2dir = null;
+    try {
+      v2dir = fs.mkdtempSync(path.join(os.tmpdir(), "hc-v2-"));
+      execSync(`git -C "${ROOT}" archive ${V2} | tar -x -C "${v2dir}"`, { stdio: "pipe" });
+    } catch (e) { v2dir = null; }
+    if (!v2dir) {
+      console.log("  skip  version 2 isn't in this checkout's git history (shallow clone?)");
+    } else {
+      site.root = v2dir;
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
+      const p = await ctx.newPage();
+      await p.goto(url);
+      await p.evaluate(() => navigator.serviceWorker.ready);
+      await p.reload();
+      await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+      await p.waitForSelector("#splash", { state: "detached" });
+      const before = await p.evaluate(() => caches.keys());
+      check(before.includes("hotcold-v2") && /Version 2/.test(await p.textContent("body")), "version 2 is installed and running", before.join(","));
+      site.root = ROOT; // version 3 goes live
+      await p.evaluate(() => window.HC_APP.checkForUpdate());
+      const shown = await p.waitForSelector("#update-toast", { timeout: 15000 }).then(() => true, () => false);
+      check(shown, "a version 2 user sees \"Update ready\" when version 3 goes live");
+      const stillV2 = await p.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => !!r.waiting));
+      check(stillV2, "version 3 waits for the user instead of switching mid-round");
+      if (shown) {
+        const nav = p.waitForEvent("framenavigated", { timeout: 15000 }).then(() => true, () => false);
+        await p.click("#update-now");
+        check(await nav, "Update now reloads the page");
+        await p.waitForSelector("#splash", { state: "detached" });
+        await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+        const after = await p.evaluate(() => caches.keys());
+        const v3 = await p.evaluate(() => !!document.querySelector(".studio-footer") && /Version 3/.test(document.body.textContent));
+        check(v3 && after.includes("hotcold-v3") && !after.includes("hotcold-v2"), "after the reload, version 3 runs from its own cache and version 2's cache is gone", after.join(","));
+      }
+      await ctx.close();
+      fs.rmSync(v2dir, { recursive: true, force: true });
+    }
   }
 
   console.log("\nUpdate ready");

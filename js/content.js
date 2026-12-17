@@ -31,7 +31,9 @@
     { id: "zone", term: "temperature danger zone", def: "A common kitchen name for 41°F to 135°F, where germs can grow in TCS food. The Food Code doesn't use the name. It sets the cold holding limit (41°F) and the hot holding limit (135°F) instead.", section: "3-501.16(A)" },
     { id: "tphc", term: "time as a public health control", def: "Using time instead of temperature to keep food safe, with written procedures your kitchen keeps on file. Food is marked with the time it must be served or thrown out: 4 hours, or 6 hours for cold food that starts at 41°F or below and never goes above 70°F.", section: "3-501.19" },
     { id: "datemark", term: "date marking", def: "A label on ready-to-eat TCS food kept cold for more than 24 hours, showing the day it must be eaten or thrown out. The limit is 7 days at 41°F or below, and the day it's made counts as day 1.", section: "3-501.17" },
-    { id: "sealed", term: "hermetically sealed", def: "Sealed airtight at the factory, like a can or a retort pouch. Food from these containers was already cooked safely by the maker.", section: "1-201.10(B)" },
+    { id: "rtable", term: "roast table", def: "A chart in the Food Code for whole roasts: the lower the temperature in the middle, the longer it must stay there, from 130°F for 112 minutes to 145°F for 4 minutes. It only applies with the oven settings the rules give.", section: "3-401.11(B)" },
+    { id: "final", term: "final cook temperature", def: "The temperature in the thickest part of the food when it's done cooking. Check it with a probe thermometer, not by color or juices.", section: "3-401.11" },
+    { id: "sealed", term: "hermetically sealed", def: "Sealed airtight at the factory, like a can or a retort pouch. Ready-to-eat food from a sealed can or an unopened factory package only needs reheating to 135°F for hot holding.", section: "1-201.10(B)" },
     { id: "standing", term: "standing time", def: "After microwaving, letting food sit covered for 2 minutes so the heat spreads to any cold spots.", section: "3-401.12" },
     { id: "wand", term: "ice wand", def: "A plastic paddle you fill with water and freeze, then stir into hot food to cool it from the inside.", section: "3-501.15" },
     { id: "probe", term: "probe thermometer", def: "A thermometer with a metal stem you push into the food. For thin foods like burger patties and fish fillets, use one with a thin tip.", section: "4-302.12" }
@@ -41,7 +43,7 @@
     /* ================= Cooking ================= */
     {
       id: "cook-poultry", topic: "cook", type: "thermo",
-      prompt: "Drag the thermometer to the lowest safe final cook temperature for chicken.",
+      prompt: "Drag the thermometer to the lowest safe {final} for chicken.",
       answer: 165,
       feedback: {
         rule: "Cook poultry to 165°F or above. At 165°F the time is instant (less than 1 second).",
@@ -89,7 +91,7 @@
     {
       id: "cook-stuffed", topic: "cook", type: "choice",
       prompt: "Which of these must reach 165°F?",
-      options: ["A plain pork chop", "A pork chop stuffed with bread stuffing", "A ground beef burger", "A salmon fillet"],
+      options: ["A thick, bone-in pork chop", "A pork chop with bread stuffing", "A ground beef burger", "A salmon fillet"],
       whyNot: [
         "A plain pork chop is a whole cut: 145°F for 15 seconds.",
         null,
@@ -107,10 +109,10 @@
       id: "cook-microwave", topic: "cook", type: "choice",
       prompt: "You cook a raw chicken breast in the microwave. What does the Food Code ask you to do?",
       options: [
-        "Heat it to 165°F and serve it right away",
-        "Heat it to 165°F, cover it, stir or turn it, and let it stand covered for 2 minutes",
-        "Cook it on high for the time printed on the package",
-        "Cook it until the juices run clear"
+        "Heat it to 165°F, then serve it right away",
+        "Heat it covered to 165°F, stir, then let it stand 2 minutes",
+        "Cook it on high for the time printed on the box",
+        "Cook it until the juices run clear, then serve it"
       ],
       whyNot: [
         "The temperature is right, but microwaves leave cold spots. Cover it, stir or turn it, and give it 2 minutes of standing time.",
@@ -143,13 +145,30 @@
       }
     },
     {
+      id: "cook-calibrate", topic: "cook", type: "choice",
+      prompt: "How do you check that your {probe} reads right?",
+      options: ["Hold it in a glass of ice and water: it should read 32°F", "Hold it under the hot tap: it should read 165°F", "Compare it with the thermometer on the cooler wall", "Shake it and see if the reading settles"],
+      whyNot: [
+        null,
+        "Tap water isn't a fixed temperature, so it can't tell you if the thermometer is off.",
+        "The cooler's thermometer reads the air, and it can be off too. You need a fixed point.",
+        "Shaking doesn't test anything. A thermometer can settle on a wrong number."
+      ],
+      answer: 0,
+      feedback: {
+        rule: "Check your thermometer often, and after it's dropped. In a glass packed with ice and a little water it should read 32°F. If it doesn't, adjust it or use another one. When you probe food, check the thickest part, away from bone and the pan.",
+        why: "A thermometer that reads 5°F high can make undercooked chicken look done.",
+        section: "4-502.11(B)"
+      }
+    },
+    {
       id: "cook-roast", topic: "cook", type: "thermo",
-      prompt: "A {roast|whole beef roast} can be cooked to a lower temperature if it's held there long enough. Drag to the lowest temperature in the roast table.",
+      prompt: "A {roast|whole beef roast} can be cooked to a lower temperature if it's held there long enough. Drag to the lowest temperature in the {rtable|roast table}.",
       answer: 130,
       feedback: {
-        rule: "Whole roasts of beef, corned beef, lamb, pork, and cured pork can be cooked to 130°F and held there for 112 minutes. The hotter the roast, the shorter the hold: 135°F for 36 minutes, 140°F for 12 minutes, 145°F for 4 minutes.",
+        rule: "Whole roasts of beef, corned beef, lamb, pork, and cured pork can be cooked to 130°F and held there for 112 minutes. The hotter the roast, the shorter the hold: 135°F for 36 minutes, 140°F for 12 minutes, 145°F for 4 minutes. This only counts in an oven set up the way the roast rules say. Ask your manager before you use it.",
         why: "Killing germs takes heat and time together. A long hold at a lower temperature kills them as well as a short hold at a higher one.",
-        section: "3-401.11(B)(1)"
+        section: "3-401.11(B)"
       }
     },
     {
@@ -160,13 +179,13 @@
         "15 seconds is the rule for steaks and other whole cuts. A whole roast follows the roast table: 4 minutes at 145°F.",
         null,
         "112 minutes is the hold at 130°F, the lowest temperature in the roast table.",
-        "Only 165°F is instant, and that's for poultry and stuffed foods."
+        "No hold time is a rule for hotter temperatures, like 165°F for poultry. A roast at 145°F needs 4 minutes."
       ],
       answer: 1,
       feedback: {
         rule: "In the roast table, 145°F needs a 4-minute hold. Lower temperatures need longer holds, down to 112 minutes at 130°F.",
         why: "Heat and time work together. Pulling a roast the moment it hits 145°F skips the hold that makes it safe.",
-        section: "3-401.11(B)(1)"
+        section: "3-401.11(B)"
       }
     },
     {
@@ -275,7 +294,7 @@
       ],
       answer: 1,
       feedback: {
-        rule: "Food held with time as the control (no temperature control) must be served or thrown out within 4 hours. Mark the time it must go.",
+        rule: "Food held with time as the control must start at 135°F or above (or 41°F or below), be marked with the time it must go, and be served or thrown out within 4 hours. Unmarked food goes in the trash, and the food can't go back into hot or cold holding to restart the clock.",
         why: "Without heat or cold, germs start to grow. Four hours is the limit before they can reach unsafe levels.",
         section: "3-501.19(B)"
       }
@@ -292,7 +311,7 @@
       feedback: {
         rule: "Hold hot food at 135°F or above, and reheat on equipment that gets food to 165°F within 2 hours.",
         why: "Hot holding equipment is built to keep food hot, not to heat it quickly. Slow heating leaves food too warm for too long.",
-        section: "3-501.16(A)(1) and 3-403.11(A), (E)"
+        section: "3-501.16(A)(1) and 3-403.11(A), (D)"
       }
     },
 
@@ -303,7 +322,7 @@
       answer: 41,
       feedback: {
         rule: "Hold cold {tcs} at 41°F or below.",
-        why: "Cold slows germ growth. Above 41°F, germs like Listeria can grow, even in the cooler.",
+        why: "Cold slows germs down. Above 41°F they grow much faster, and a few, like Listeria, still grow slowly even in the cooler.",
         section: "3-501.16(A)(2)"
       }
     },
@@ -380,7 +399,7 @@
         { text: "Keep deli meat in the cooler at 38°F", safe: true, note: "41°F or below is safe." },
         { text: "Leave cut melon on the prep counter between orders", safe: false, note: "Cut melon needs to stay at 41°F or below." },
         { text: "Hold cut lettuce at 50°F because it's just a vegetable", safe: false, note: "Cut leafy greens need 41°F or below." },
-        { text: "Pack the cold well with ice up to the level of the food", safe: true, note: "Ice around the food, up to its level, keeps it at 41°F or below." }
+        { text: "Pack the cold well with ice up to the level of the food", safe: true, note: "Ice around the food, up to its level, helps keep it at 41°F or below. Check it with a thermometer." }
       ],
       feedback: {
         rule: "Keep cold TCS food at 41°F or below, including cut melons, cut tomatoes, and cut leafy greens.",
@@ -430,7 +449,7 @@
       answer: 3,
       feedback: {
         rule: "The 6-hour limit counts from 135°F. After 1 hour 30 minutes, 4 hours 30 minutes are left to reach 41°F.",
-        why: "Track cooling from when the food starts at 135°F. A cooling log with times keeps the count honest.",
+        why: "Track cooling from when the food starts at 135°F. A cooling log with times keeps the count honest. Not at 41°F by hour 6? Tell your manager. Most local codes say it must be thrown out.",
         section: "3-501.14(A)(2)"
       }
     },
@@ -439,9 +458,9 @@
       prompt: "Your chili has been cooling for 2 hours and reads 90°F. What do you do?",
       options: [
         "Keep cooling it. You still have 4 hours to reach 41°F",
-        "Tell your manager now: it missed the 2-hour limit. Follow your kitchen's fix, usually reheat to 165°F and start cooling again, or throw it out",
-        "Move it to the freezer to make up the time",
-        "Cover it tightly and leave it in the walk-in overnight"
+        "Tell your manager now: it missed the 2-hour limit",
+        "Move it to the freezer so it catches up on time",
+        "Cover it tightly and leave it in the walk-in to finish"
       ],
       whyNot: [
         "This is the most common cooling mistake. The 6-hour total only counts if the food reached 70°F within the first 2 hours.",
@@ -530,7 +549,7 @@
       feedback: {
         rule: "Reheat quickly: the food can't spend more than 2 hours between 41°F and 165°F.",
         why: "Slow reheating keeps food at temperatures where germs grow.",
-        section: "3-403.11(E)"
+        section: "3-403.11(D)"
       }
     },
     {
@@ -555,9 +574,9 @@
       prompt: "You reheat a portion of leftover pasta in the microwave for hot holding. What does the Food Code ask?",
       options: [
         "Heat it to 135°F and put it on the line",
-        "Heat it to 165°F, stir or turn it, cover it, and let it stand covered for 2 minutes",
-        "Heat it until it's steaming",
-        "Heat it for the same time as last time"
+        "Heat it covered to 165°F, stir, then let it stand 2 minutes",
+        "Heat it until it's steaming hot all the way through",
+        "Heat it for the same time it took last time"
       ],
       whyNot: [
         "135°F is for holding, and for factory-sealed food. Your own leftovers need 165°F.",
@@ -575,7 +594,7 @@
     {
       id: "reheat-match", topic: "reheat", type: "match",
       prompt: "Match each food to how you reheat it for hot holding.",
-      choices: ["135°F", "165°F for 15 seconds", "165°F, then 2 minutes standing"],
+      choices: ["135°F", "165°F for 15 seconds", "Microwave: 165°F, then 2 minutes standing"],
       items: [
         { text: "Yesterday's house-made soup, on the stove", answer: 1, note: "Your own leftovers: 165°F for 15 seconds." },
         { text: "Canned chili, just opened", answer: 0, note: "Factory-sealed, ready-to-eat food: 135°F." },
@@ -599,7 +618,7 @@
       feedback: {
         rule: "Reheat leftovers for hot holding to 165°F for 15 seconds, within 2 hours, on equipment made for heating.",
         why: "Reheating is your chance to kill germs that grew while the food was cooled and stored.",
-        section: "3-403.11(A), (E)"
+        section: "3-403.11(A), (D)"
       }
     },
 
@@ -645,7 +664,7 @@
       feedback: {
         rule: "Food thawed in a microwave must be cooked right away, with no break in between.",
         why: "Microwave thawing warms parts of the food. Cooking right away kills any germs that start to grow.",
-        section: "3-501.13(D)"
+        section: "3-501.13(C)(2)"
       }
     },
     {
@@ -670,9 +689,9 @@
       prompt: "Match each job to a safe way to thaw.",
       choices: ["In the cooler at 41°F or below", "Under running water at 70°F or below", "Cook it straight from frozen"],
       items: [
-        { text: "A case of chicken for tomorrow's lunch", answer: 0, note: "Plenty of time: the cooler is safest." },
-        { text: "Shrimp you need in an hour", answer: 1, note: "Fast and safe: cold running water." },
-        { text: "Frozen burger patties for the grill", answer: 2, note: "Thawing as part of cooking is safe." }
+        { text: "A case of chicken for tomorrow's lunch (a full day to plan)", answer: 0, note: "Plenty of time: the cooler is safest." },
+        { text: "Shrimp for a cold shrimp cocktail, needed in an hour", answer: 1, note: "It won't be cooked, and you're short on time: cold running water." },
+        { text: "Thin frozen burger patties, going straight on the grill", answer: 2, note: "Thawing as part of cooking is safe." }
       ],
       feedback: {
         rule: "Safe ways to thaw: in the cooler at 41°F or below, under running water at 70°F or below, in the microwave right before cooking, or as part of cooking.",
@@ -729,15 +748,15 @@
       feedback: {
         rule: "When you combine date-marked foods, the new food keeps the date of the earliest-made ingredient.",
         why: "Germs in the chicken started growing on Monday. Mixing it into a salad doesn't reset that clock.",
-        section: "3-501.17(D)"
+        section: "3-501.17(C)"
       }
     },
     {
       id: "date-opened", topic: "date", type: "choice",
       prompt: "You open a package of commercially made deli ham on Monday. How long can you keep it at 41°F or below?",
       options: [
-        "Until the maker's use-by date, even if that's weeks away",
-        "7 days from opening (Monday is day 1), but never past the maker's use-by date",
+        "Until the maker's use-by date on the package, even if that's weeks away",
+        "7 days, counting Monday as day 1, never past the maker's date",
         "3 days from opening",
         "Until it looks or smells off"
       ],
@@ -778,7 +797,7 @@
         { text: "Label the chili with the day it was made and the day to throw it out", safe: true, note: "That's a complete date mark." },
         { text: "Give leftovers a new date when you move them to a clean container", safe: false, note: "A new container doesn't reset the date. Copy the original date." },
         { text: "Skip the label on chili you'll keep in the cooler until Friday", safe: false, note: "Ready-to-eat TCS food kept more than 24 hours needs a date mark." },
-        { text: "Mark opened deli turkey with a discard date 7 days out, counting today as day 1", safe: true, note: "Opened commercial deli meat: 7 days, never past the maker's date." }
+        { text: "Open deli turkey on Monday and label it: use by Sunday", safe: true, note: "Opened commercial deli meat: 7 days, and the day you open it is day 1. Monday to Sunday is 7 days. Never go past the maker's date." }
       ],
       feedback: {
         rule: "Date-mark ready-to-eat TCS food you keep more than 24 hours, and keep the original date when food moves or is mixed.",
@@ -796,7 +815,7 @@
         ["165°F, instant", "Poultry, stuffed foods, and stuffing with meat, fish, or poultry", "3-401.11(A)(3)"],
         ["155°F for 17 seconds", "Ground meat and fish, injected or tenderized meat, eggs held hot", "3-401.11(A)(2)"],
         ["145°F for 15 seconds", "Fish, whole cuts of beef, pork, and lamb, eggs cooked to order", "3-401.11(A)(1)"],
-        ["130°F for 112 min to 145°F for 4 min", "Whole roasts. Hotter roast, shorter hold: 135°F 36 min, 140°F 12 min", "3-401.11(B)(1)"],
+        ["130°F for 112 min to 145°F for 4 min", "Whole roasts. Hotter roast, shorter hold: 135°F 36 min, 140°F 12 min", "3-401.11(B)"],
         ["135°F", "Fruits and vegetables cooked for hot holding", "3-401.13"],
         ["165°F + 2 min standing", "Raw meat, fish, poultry, or eggs cooked in a microwave. Cover and stir", "3-401.12"]
       ]
@@ -813,7 +832,7 @@
     {
       topic: "cool", title: "Cool",
       rows: [
-        ["135°F to 70°F in 2 hours", "First stage for cooked food. Missed it? Tell your manager: reheat to 165°F and restart, or throw it out", "3-501.14(A)(1)"],
+        ["135°F to 70°F in 2 hours", "First stage for cooked food. Missed it? Tell your manager. Most local codes: reheat to 165°F and restart, or throw it out", "3-501.14(A)(1)"],
         ["135°F to 41°F in 6 hours total", "Whole cooling time for cooked food", "3-501.14(A)(2)"],
         ["41°F in 4 hours", "Food made from room-temperature ingredients", "3-501.14(B)"],
         ["Shallow pans, ice bath, ice wand", "Loosely covered and spaced so heat escapes", "3-501.15"]
@@ -823,7 +842,7 @@
       topic: "reheat", title: "Reheat for hot holding",
       rows: [
         ["165°F for 15 seconds", "Food you cooked, cooled, and are reheating", "3-403.11(A)"],
-        ["Within 2 hours", "Time allowed between 41°F and 165°F", "3-403.11(E)"],
+        ["Within 2 hours", "Time allowed between 41°F and 165°F", "3-403.11(D)"],
         ["165°F + 2 min standing", "Reheating in a microwave. Cover and stir", "3-403.11(B)"],
         ["135°F", "Ready-to-eat food from a sealed commercial can or package", "3-403.11(C)"]
       ]
@@ -834,7 +853,7 @@
         ["41°F or below", "In the cooler", "3-501.13(A)"],
         ["70°F or below", "Under running water, fully submerged", "3-501.13(B)"],
         ["4 hours max", "Thawed raw meat parts above 41°F, prep time included", "3-501.13(B)(4)"],
-        ["Cook right away", "After thawing in the microwave, or thaw as part of cooking", "3-501.13(C), (D)"]
+        ["Cook right away", "After thawing in the microwave, or thaw as part of cooking", "3-501.13(C)"]
       ]
     },
     {
@@ -842,7 +861,7 @@
       rows: [
         ["7 days at 41°F", "Ready-to-eat TCS food kept over 24 hours. Day made = day 1", "3-501.17(A)"],
         ["7 days from opening", "Opened commercial ready-to-eat food, never past the maker's date", "3-501.17(B)"],
-        ["Earliest date", "Mixed foods keep the date of the earliest ingredient", "3-501.17(D)"],
+        ["Earliest date", "Mixed foods keep the date of the earliest ingredient", "3-501.17(C)"],
         ["Day 8: throw out", "Past the date mark, even if it looks fine", "3-501.18(A)"]
       ]
     },

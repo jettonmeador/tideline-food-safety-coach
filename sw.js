@@ -4,7 +4,7 @@
    the cached index.html. Bump VERSION whenever a file in SHELL changes.
    A new version waits until the learner taps "Update now" in the app, so a
    round is never swapped out from under them. */
-const VERSION = "hotcold-v2";
+const VERSION = "hotcold-v3";
 const SHELL = [
   "./",
   "index.html",
@@ -24,7 +24,10 @@ const SHELL = [
   "icons/icon-512.png",
   "icons/maskable-512.png",
   "icons/apple-touch-icon.png",
-  "assets/logo/tideline-wordmark.svg"
+  "assets/logo/tideline-wordmark.svg",
+  "assets/logo/tideline-mark.svg",
+  "manager-guide.html",
+  "manager-guide.css"
 ];
 
 self.addEventListener("install", (event) => {
@@ -55,12 +58,16 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (req.mode === "navigate") {
+    // The app itself is index.html; other pages (the manager guide) are cached
+    // under their own name. Offline, an unknown page falls back to the app.
+    const isApp = url.pathname.endsWith("/") || url.pathname.endsWith("/index.html");
+    const key = isApp ? "index.html" : url.pathname.slice(url.pathname.lastIndexOf("/") + 1);
     event.respondWith(
-      caches.match("index.html").then((cached) => {
+      caches.match(key, { ignoreSearch: true }).then((cached) => {
         const fresh = fetch(req).then((res) => {
-          if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put("index.html", copy)); }
+          if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(key, copy)); }
           return res;
-        }).catch(() => cached);
+        }).catch(() => cached || caches.match("index.html"));
         return cached || fresh;
       })
     );
