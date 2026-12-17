@@ -4,22 +4,24 @@
  *   1. Brand lint: project CSS uses tokens only (no raw hex, px sizes outside
  *      media queries, shadows or gradients); no emoji in the app.
  *   2. Content: every question has a rule, a why, and a Food Code section;
- *      at least three question types.
+ *      four question types; every wrong choice explains itself; glossary
+ *      terms resolve; every section is listed in CONTENT.md.
  *   3. Spaced practice engine: missed comes back tomorrow, right answers come
  *      back later and later, the streak counts days in a row.
  *   4. In Chromium over http: a full round at 360, 390 and 1280px with axe
  *      WCAG A/AA on every question type before and after feedback, and no
  *      horizontal scrolling; thermometer keyboard control; sort by swipe;
- *      reduced motion.
+ *      match chips; a click on the handle doesn't move it; the thermometer
+ *      and feedback stay in view; weakest-topic review; reduced motion.
  *   5. Install and offline: manifest fields and icon sizes, Chrome's own
  *      installability check, service worker control, then every screen with
- *      the network off.
+ *      the network off; the "Update ready" message reloads into a new version.
  * Exit code is 1 if anything fails.
  */
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
-const { start, ROOT } = require("./serve.cjs");
+const { start, ROOT, overrides } = require("./serve.cjs");
 
 let failures = 0;
 function check(ok, label, extra) {
@@ -58,7 +60,19 @@ vm.runInContext(read("js/content.js"), sandbox);
 const C = sandbox.window.HC_CONTENT;
 {
   const types = new Set(C.questions.map((q) => q.type));
-  check(types.size >= 3 && types.has("thermo") && types.has("sort"), "at least three question types incl. thermometer and sort", [...types].join(", "));
+  check(["thermo", "choice", "sort", "match"].every((t) => types.has(t)), "four question types: thermometer, choice, sort it, and match", [...types].join(", "));
+  const noWhy = C.questions.filter((q) => q.type === "choice" && (!q.whyNot || q.options.some((c, i) => i !== q.answer && !(q.whyNot[i] || "").trim())));
+  check(noWhy.length === 0, "every wrong choice explains the real mistake behind it (whyNot)", noWhy.map((q) => q.id).join(", "));
+  const badMatch = C.questions.filter((q) => q.type === "match" && (q.items.length < 3 || q.items.some((it) => !(it.answer >= 0 && it.answer < q.choices.length) || !it.note)));
+  check(badMatch.length === 0, "match questions have 3+ items, valid answers, and notes", badMatch.map((q) => q.id).join(", "));
+  const gloss = new Set(C.glossary.map((g) => g.id));
+  const allText = JSON.stringify(C.questions) + JSON.stringify(C.reference);
+  const unknownTerms = [...allText.matchAll(/\{(\w+)(?:\|[^}]+)?\}/g)].map((m) => m[1]).filter((id) => !gloss.has(id));
+  check(unknownTerms.length === 0, `every marked term is in the glossary (${C.glossary.length} terms)`, unknownTerms.join(", "));
+  check(/\{tcs/.test(allText) && gloss.has("tcs"), "TCS food is a glossary term explained in the questions");
+  check(C.questions.some((q) => q.id === "cook-roast") && C.questions.some((q) => q.feedback.section === "3-501.19(C)"), "whole-roast table and 6-hour cold time rule are covered");
+  check(C.questions.some((q) => q.id === "cool-missed") && C.questions.filter((q) => q.topic === "date").length >= 3, "missed cooling deadline and date marking are covered");
+  check(!/fastest between 125/.test(allText), "no 'grow fastest between 125 and 70' wording");
   const bad = C.questions.filter((q) => !q.feedback || !q.feedback.rule || !q.feedback.why || !/^\d-\d{3}\.\d{2}/.test(q.feedback.section));
   check(bad.length === 0, `all ${C.questions.length} questions have rule, why, and Food Code section`, bad.map((q) => q.id).join(", "));
   const ids = new Set(C.questions.map((q) => q.id));
@@ -66,10 +80,10 @@ const C = sandbox.window.HC_CONTENT;
   const thermoBad = C.questions.filter((q) => q.type === "thermo" && (q.answer < C.thermo.min || q.answer > C.thermo.max));
   check(thermoBad.length === 0, "thermometer answers are on the scale");
   const topics = C.topics.map((t) => t.id);
-  const missingTopic = ["cook", "hot", "cold", "cool", "reheat", "thaw"].filter((t) => !topics.includes(t) || !C.questions.some((q) => q.topic === t));
-  check(missingTopic.length === 0, "cooking, hot and cold holding, cooling, reheating, and thawing all covered");
+  const missingTopic = ["cook", "hot", "cold", "cool", "reheat", "thaw", "date"].filter((t) => !topics.includes(t) || !C.questions.some((q) => q.topic === t));
+  check(missingTopic.length === 0, "cooking, hot and cold holding, cooling, reheating, thawing, and date marking all covered");
   const md = read("CONTENT.md");
-  const sections = new Set(C.questions.map((q) => q.feedback.section).concat(C.reference.flatMap((r) => r.rows.map((x) => x[2])))
+  const sections = new Set(C.questions.map((q) => q.feedback.section).concat(C.reference.flatMap((r) => r.rows.map((x) => x[2]))).concat(C.glossary.map((g) => g.section))
     .flatMap((s) => s.match(/\d-\d{3}\.\d{2}/g)));
   const undocumented = [...sections].filter((s) => !md.includes(s));
   check(undocumented.length === 0, "every Food Code section used is listed in CONTENT.md", undocumented.join(", "));
@@ -89,7 +103,7 @@ console.log("\nSpaced practice engine");
   st.round = S.buildRound(C, st, d1, false);
   check(st.round.ids.length === 6, "a daily round has 6 questions");
   const types = new Set(st.round.ids.map((id) => C.questions.find((q) => q.id === id).type));
-  check(types.size === 3, "the first round mixes all three question types", [...types].join(", "));
+  check(types.size >= 3, "the first round mixes at least three question types", [...types].join(", "));
   const [miss, hit] = st.round.ids;
   st.round.ids.forEach((id) => S.grade(st, id, id !== miss, d1));
   S.finishRound(st, d1);
@@ -109,6 +123,17 @@ console.log("\nSpaced practice engine");
   check(S.currentStreak(st, d2) === 2, "two days in a row: 2-day streak", String(S.currentStreak(st, d2)));
   check(S.currentStreak(st, S.addDays(d2, 1)) === 2, "streak still shows the next day before practice");
   check(S.currentStreak(st, S.addDays(d2, 2)) === 0, "a missed day breaks the streak");
+  // Weakest-topic review
+  const st2 = S.load();
+  const coolIds = C.questions.filter((q) => q.topic === "cool").map((q) => q.id);
+  const cookIds = C.questions.filter((q) => q.topic === "cook").map((q) => q.id);
+  coolIds.slice(0, 3).forEach((id) => S.grade(st2, id, false, d1));
+  cookIds.slice(0, 3).forEach((id) => S.grade(st2, id, true, d1));
+  const weak = S.weakTopics(C, st2, 2);
+  check(weak.length >= 1 && weak[0].topic.id === "cool" && !weak.some((t) => t.topic.id === "cook"), "weakest topics: missed topics listed, strong ones left out", weak.map((t) => t.topic.id).join(", "));
+  const focus = S.buildFocusRound(C, st2, d1, "cool");
+  check(focus.ids.length === 6 && focus.ids.every((id) => coolIds.includes(id)) && focus.focus === "cool" && focus.extra, "a review round has 6 questions, all from that topic");
+  check(coolIds.slice(0, 3).every((id) => focus.ids.indexOf(id) < 3), "a review round starts with the questions you missed");
   S.save(st);
   check(S.load().answered === 15, "progress saves and loads (localStorage)");
 }
@@ -137,7 +162,7 @@ console.log("\nSpaced practice engine");
       res.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")}`).join("; ") +
       (overflow > 0 ? ` horizontal overflow ${overflow}px` : ""));
   }
-  const qType = (p) => p.evaluate(() => document.querySelector(".thermo") ? "thermo" : document.querySelector(".sort-list") ? "sort" : "choice");
+  const qType = (p) => p.evaluate(() => document.querySelector(".thermo") ? "thermo" : document.querySelector(".sort-list") ? "sort" : document.querySelector(".match-list") ? "match" : "choice");
 
   console.log("\nA full round in the browser (axe WCAG A/AA + no sideways scrolling)");
   for (const width of [360, 390, 1280]) {
@@ -155,6 +180,7 @@ console.log("\nSpaced practice engine");
       if (!seen.has(t)) await axe(p, `question: ${t}`);
       if (t === "choice") await p.click(".tl-quiz__option >> nth=0");
       if (t === "thermo") { await p.focus(".thermo__slider"); await p.keyboard.press("PageUp"); }
+      if (t === "match") { const n = await p.locator(".match-item").count(); for (let j = 0; j < n; j++) await p.click(`.match-item >> nth=${j} >> .chip >> nth=0`); }
       if (t === "sort") { const n = await p.locator(".sort-card").count(); for (let j = 0; j < n; j++) await p.click(`.sort-card >> nth=${j} >> .sort-btn--safe`); }
       await p.click("#q-check");
       await p.waitForSelector(".feedback");
@@ -173,8 +199,16 @@ console.log("\nSpaced practice engine");
     check(/1-day streak/.test(chip), "finishing the round starts a streak", chip);
     await p.click(".tabbar__tab[data-tab=progress]");
     await axe(p, "progress after a round");
+    const prog = await p.textContent("#screen-progress");
+    check(/this device/.test(prog) && !/this phone/.test(prog), "progress says it's saved on this device");
     await p.click(".tabbar__tab[data-tab=practice]");
     await axe(p, "practice home, round done");
+    if (width === 1280) check(!/on your phone/.test(await p.textContent("#screen-practice")), "desktop install tip doesn't say 'phone'");
+    await p.click(".tabbar__tab[data-tab=about]");
+    await axe(p, "about and glossary");
+    const gl = await p.$$eval("#glossary-list dt", (d) => d.length);
+    check(gl === C.glossary.length, `About lists the glossary (${gl} terms)`);
+    await p.click(".tabbar__tab[data-tab=practice]");
     check(errors.length === 0, "no script errors", errors.join(" | "));
     await ctx.close();
   }
@@ -256,6 +290,92 @@ console.log("\nSpaced practice engine");
     await ctx.close();
   }
 
+  const seedRound = (ids) => () => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    const d = new Date(); const pad = (n) => (n < 10 ? "0" : "") + n;
+    const day = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+    localStorage.setItem("hotcold.v1", JSON.stringify({ v: 1, cards: {}, streak: { count: 0, best: 0, last: null }, answered: 0, rounds: 0, terms: {},
+      round: { date: day, ids, idx: 0, results: [], extra: false, done: false, started: true } }));
+  };
+
+  console.log("\nThermometer: clicks, labels, and staying in view");
+  for (const width of [360, 1280]) {
+    const ctx = await browser.newContext({ viewport: { width, height: 800 }, serviceWorkers: "block" });
+    const p = await ctx.newPage();
+    await p.addInitScript(`(${seedRound.toString()})(["cool-stage1","cook-match","cold-rail","cold-sort","cook-fish","cool-missed"])()`);
+    await p.goto(url);
+    await p.waitForSelector(".thermo__slider");
+    await p.waitForSelector("#splash", { state: "detached" });
+    const now = () => p.$eval(".thermo__slider", (el) => +el.getAttribute("aria-valuenow"));
+    const before = await now();
+    await p.locator(".thermo__handle").scrollIntoViewIfNeeded();
+    const hb = await p.locator(".thermo__handle").boundingBox();
+    await p.mouse.click(hb.x + hb.width / 2, hb.y + hb.height / 2);
+    await p.mouse.click(hb.x + hb.width / 2, hb.y + hb.height / 2 + 2);
+    check(await now() === before, `@${width}px clicking the handle doesn't change the value`, `${before} -> ${await now()}`);
+    await p.focus(".thermo__slider");
+    await p.keyboard.press("Home");
+    for (let i = 0; i < 4; i++) await p.keyboard.press("PageUp");
+    check(await now() === 70, `@${width}px keyboard sets 70°F`);
+    await p.click("#q-check");
+    await p.waitForSelector(".feedback");
+    await p.waitForTimeout(900);
+    const v = await p.evaluate(() => {
+      const vh = window.innerHeight;
+      const head = document.querySelector(".appbar, header").getBoundingClientRect().bottom;
+      const tabs = document.querySelector(".tabbar").getBoundingClientRect();
+      const bottom = tabs.top > vh / 2 ? tabs.top : vh;
+      const inView = (el) => { if (!el) return false; const r = el.getBoundingClientRect(); return r.height > 0 && r.top >= head - 1 && r.bottom <= bottom + 1; };
+      const svg = document.querySelector(".thermo__svg");
+      const thermoShown = svg && svg.getBoundingClientRect().height > 0;
+      const strip = document.querySelector(".tstrip");
+      const target = document.querySelector(".thermo__target-label");
+      const t = target && target.getBoundingClientRect();
+      const overlaps = t ? [...document.querySelectorAll(".thermo__label")].filter((l) => {
+        if (getComputedStyle(l).opacity === "0" || getComputedStyle(l).visibility === "hidden") return false;
+        const r = l.getBoundingClientRect();
+        return r.width > 0 && !(r.right <= t.left || r.left >= t.right || r.bottom <= t.top || r.top >= t.bottom);
+      }).map((l) => l.textContent) : [];
+      return { thermoShown, thermoIn: thermoShown && inView(svg), stripIn: inView(strip), status: inView(document.querySelector(".feedback__status")), overlaps };
+    });
+    if (width >= 900) {
+      check(v.thermoIn && v.status, "@1280px after Check the whole thermometer and the feedback are both in view", JSON.stringify(v));
+      check(v.overlaps.length === 0, "@1280px the 70° answer label doesn't overlap a tick label", v.overlaps.join(","));
+    } else {
+      check(v.stripIn && v.status, `@${width}px after Check a compact strip and the feedback are in view`, JSON.stringify(v));
+    }
+    await axe(p, "thermometer answered");
+    // Match chips: real radios in a fieldset per item, 44px targets, clear message
+    await p.click(".feedback__go");
+    await p.waitForSelector(".match-list");
+    const m = await p.evaluate(() => [...document.querySelectorAll(".match-item")].every((f) => f.tagName === "FIELDSET" && f.querySelector("legend") && f.querySelectorAll("input[type=radio]").length >= 2));
+    check(m, `@${width}px each match item is a fieldset with a legend and radio buttons`);
+    await settle(p);
+    const chipH = await p.$$eval(".chip", (cs) => Math.min(...cs.map((c) => c.getBoundingClientRect().height)));
+    check(chipH >= 44, `@${width}px match chips are at least 44px tall`, String(chipH));
+    await p.click("#q-check");
+    check(/every item/.test(await p.textContent("#q-msg")), `@${width}px checking an unfinished match gives a clear message`);
+    await p.focus(".match-item >> nth=0 >> input >> nth=0");
+    await p.keyboard.press("ArrowRight");
+    check(await p.$eval(".match-item input:checked", (i) => i.value) === "1", `@${width}px arrow keys move between match choices`);
+    const n = await p.locator(".match-item").count();
+    for (let j = 1; j < n; j++) await p.click(`.match-item >> nth=${j} >> .chip >> nth=0`);
+    await p.click("#q-check");
+    await p.waitForSelector(".feedback");
+    const res = await p.evaluate(() => [...document.querySelectorAll(".match-item")].every((f) => /Correct|Not quite/.test(f.textContent)));
+    check(res, `@${width}px every match item says Correct or Not quite in words`);
+    await axe(p, "match answered");
+    // First use of a term gets a note; the next use is a toggle
+    await p.click(".feedback__go");
+    await p.click(".tl-quiz__option >> nth=0");
+    await p.click("#q-check");
+    await p.waitForSelector(".feedback");
+    const fbt = await p.textContent(".feedback");
+    check(/New term: TCS food/.test(fbt) && /Why not that one\?/.test(fbt), `@${width}px first TCS mention is explained, and a wrong pick says why not`);
+    await ctx.close();
+  }
+
   console.log("\nReduced motion");
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, reducedMotion: "reduce", serviceWorkers: "block" });
@@ -283,7 +403,7 @@ console.log("\nSpaced practice engine");
     for (const sc of man.screenshots || []) check(fs.existsSync(path.join(ROOT, sc.src)) && pngSize(sc.src) === sc.sizes, `screenshot ${sc.src} is ${sc.sizes}`);
     const html = read("index.html");
     const splashes = [...html.matchAll(/apple-touch-startup-image" href="([^"]+)"/g)].map((m) => m[1]);
-    check(splashes.length >= 3 && splashes.every((f) => fs.existsSync(path.join(ROOT, f))), `iPhone launch screens exist (${splashes.length})`);
+    check(splashes.length >= 20 && splashes.every((f) => fs.existsSync(path.join(ROOT, f))), `iPhone and iPad launch screens exist (${splashes.length})`);
     const swSrc = read("sw.js");
     const shell = [...swSrc.matchAll(/^\s+"([^"]+)",?$/gm)].map((m) => m[1]).filter((f) => f !== "./");
     const missing = shell.filter((f) => !fs.existsSync(path.join(ROOT, f)));
@@ -304,9 +424,9 @@ console.log("\nSpaced practice engine");
     await p.evaluate(() => navigator.serviceWorker.ready);
     await p.reload();
     check(await p.evaluate(() => !!navigator.serviceWorker.controller), "service worker controls the page");
-    await p.click(".tabbar__tab[data-tab=help]");
+    await p.click(".tabbar__tab[data-tab=about]");
     await p.waitForFunction(() => /offline/.test(document.getElementById("offline-status").textContent));
-    check(/Ready to work offline/.test(await p.textContent("#offline-status")), "Help says the app is ready offline");
+    check(/Ready to work offline/.test(await p.textContent("#offline-status")), "About says the app is ready offline");
 
     await ctx.setOffline(true);
     await p.goto(url + "?offline-test#practice");
@@ -315,16 +435,45 @@ console.log("\nSpaced practice engine");
     await p.click("text=Start today's round");
     await p.waitForSelector(".qcard");
     check(true, "offline: a practice round starts");
-    for (const t of ["progress", "reference", "help"]) {
+    for (const t of ["progress", "reference", "about"]) {
       await p.click(`.tabbar__tab[data-tab=${t}]`);
       const ok = await p.waitForSelector(`#screen-${t}:not([hidden])`, { timeout: 3000 }).then(() => true, () => false);
       check(ok, `offline: ${t} screen works`);
     }
     check(await p.evaluate(() => document.fonts.check("500 20px Fraunces") && document.fonts.check("16px Inter")), "offline: brand fonts load from the cache");
     const offMsg = await p.waitForFunction(() => /offline right now/.test(document.getElementById("offline-status").textContent), null, { timeout: 3000 }).then(() => true, () => false);
-    check(offMsg, "offline: Help says you're offline and it still works", offMsg ? "" : await p.textContent("#offline-status"));
+    check(offMsg, "offline: About says you're offline and it still works", offMsg ? "" : await p.textContent("#offline-status"));
     const images = await p.evaluate(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0));
     check(images, "offline: images load");
+    await p.goto(url + "#help");
+    check(await p.isVisible("#screen-about"), "offline: old #help links open About");
+    await ctx.close();
+  }
+
+  console.log("\nUpdate ready");
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
+    const p = await ctx.newPage();
+    await p.goto(url);
+    await p.evaluate(() => navigator.serviceWorker.ready);
+    await p.reload();
+    await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await p.waitForSelector("#splash", { state: "detached" });
+    const v1 = await p.evaluate(() => caches.keys());
+    overrides["/sw.js"] = read("sw.js").replace(/VERSION = "([^"]+)"/, 'VERSION = "$1-test"');
+    await p.evaluate(() => window.HC_APP.checkForUpdate());
+    const shown = await p.waitForSelector("#update-toast", { timeout: 10000 }).then(() => true, () => false);
+    check(shown, "a new service worker shows an \"Update ready\" message instead of switching silently");
+    if (shown) {
+      await axe(p, "update message");
+      const nav = p.waitForEvent("framenavigated", { timeout: 10000 }).then(() => true, () => false);
+      await p.click("#update-now");
+      check(await nav, "Update now reloads into the new version");
+      await p.waitForFunction(() => !!navigator.serviceWorker.controller);
+      const keys = await p.evaluate(() => caches.keys());
+      check(keys.some((k) => /-test$/.test(k)), "the new version's cache is in use", `${v1.join(",")} -> ${keys.join(",")}`);
+    }
+    delete overrides["/sw.js"];
     await ctx.close();
   }
 

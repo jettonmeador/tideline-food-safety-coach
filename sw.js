@@ -1,8 +1,10 @@
 /* Hot & Cold: Food Safety Coach · service worker
    Precaches the whole app so every screen works offline. Same-origin GETs are
    served cache-first and refreshed in the background; page loads fall back to
-   the cached index.html. Bump VERSION whenever a file in SHELL changes. */
-const VERSION = "hotcold-v1";
+   the cached index.html. Bump VERSION whenever a file in SHELL changes.
+   A new version waits until the learner taps "Update now" in the app, so a
+   round is never swapped out from under them. */
+const VERSION = "hotcold-v2";
 const SHELL = [
   "./",
   "index.html",
@@ -27,8 +29,15 @@ const SHELL = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(VERSION).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting())
+    caches.open(VERSION).then((cache) => cache.addAll(SHELL))
+      // Version 1 pages have no "Update ready" message, so take over from them right away.
+      .then(() => caches.has("hotcold-v1"))
+      .then((fromV1) => { if (fromV1) return self.skipWaiting(); })
   );
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "skip-waiting") self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
