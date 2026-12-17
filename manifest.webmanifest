@@ -1,0 +1,29 @@
+{
+  "id": "./",
+  "name": "Hot & Cold: Food Safety Coach",
+  "short_name": "Hot & Cold",
+  "description": "A daily 6-question practice round on safe food temperatures and times, based on the FDA Food Code 2022. Works offline.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "./#practice",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF7F2",
+  "theme_color": "#FAF7F2",
+  "categories": ["education", "food"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Today's round", "short_name": "Practice", "url": "./#practice", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Quick reference", "short_name": "Reference", "url": "./#reference", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ],
+  "screenshots": [
+    { "src": "screenshots/practice-phone.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "A thermometer question in today's round" },
+    { "src": "screenshots/reference-wide.png", "sizes": "1280x800", "type": "image/png", "form_factor": "wide", "label": "The printable Quick reference card" }
+  ]
+}
